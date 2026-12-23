@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>洱海图书馆 · VRChat 书库直链面板</title>
+  <style>
+    :root { --bg:#f7f5f0; --card:#fff; --ink:#262320; --muted:#6f685f; --line:#ded8cd; --accent:#6b4e37; --ok:#2f7a4f; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:32px 18px; background:var(--bg); color:var(--ink); font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; line-height:1.6; }
+    .wrap { max-width:780px; margin:0 auto; }
+    h1 { font-size:24px; margin:0 0 6px; }
+    .sub { color:var(--muted); font-size:14px; margin:0 0 22px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px; }
+    .row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid #efebe3; }
+    .row:last-child { border-bottom:none; padding-bottom:4px; }
+    .name { font-weight:600; font-size:15px; }
+    .url { font-family:Consolas,monospace; font-size:12px; color:var(--muted); word-break:break-all; margin-top:3px; }
+    .btn { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-size:13px; cursor:pointer; white-space:nowrap; }
+    .btn:hover { opacity:0.9; }
+    .btn.copied { background:var(--ok); }
+    .tip { font-size:13px; color:var(--muted); margin:0; }
+    code { background:#f0ece4; padding:2px 6px; border-radius:4px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>洱海图书馆 · VRChat 书库直链清单</h1>
+    <p class="sub">把导出的 <code>.vrbk</code> 上传到本仓库的 <code>books/</code> 文件夹后，刷新本页即可一键复制直链，贴入 VRChat 房间北侧胡桃木面板。</p>
+
+    <div class="card">
+      <div id="status" class="tip">正在读取 <code>books/</code> 书库列表…</div>
+      <div id="list"></div>
+    </div>
+
+    <div class="card">
+      <p class="tip"><strong>VRChat 进世界使用提示：</strong>① 客户端先打开 <code>设置 → 舒适与安全 → 允许不受信任的网址（Allow Untrusted URLs）</code>；② 点击上方「复制直链」；③ 在北侧书墙胡桃木面板粘贴并点「加入」。单文件须 ≤ 100 MB。</p>
+    </div>
+  </div>
+
+  <script>
+    const OWNER = "CH3CHTOH", REPO = "erhai-books";
+    const BASE = `https://${OWNER.toLowerCase()}.github.io/${REPO}/books/`;
+    const listEl = document.getElementById('list');
+    const statusEl = document.getElementById('status');
+
+    function render(items) {
+      const books = items.filter(x => x.type === 'file' && x.name.toLowerCase().endsWith('.vrbk'));
+      if (!books.length) {
+        statusEl.textContent = 'books/ 目录下暂时还没有 .vrbk 文件，请在 GitHub 仓库里上传后再刷新。';
+        return;
+      }
+      statusEl.textContent = `共找到 ${books.length} 个可用书库（点击右侧按钮复制直链进 VRChat 粘贴）：`;
+      listEl.innerHTML = '';
+      books.forEach(b => {
+        const directUrl = BASE + encodeURIComponent(b.name);
+        const mb = (b.size / (1024 * 1024)).toFixed(2);
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = `
+          <div style="min-width:0;flex:1;">
+            <div class="name">${b.name} <span style="font-weight:400;color:#6f685f;font-size:13px;">(${mb} MB)</span></div>
+            <div class="url">${directUrl}</div>
+          </div>
+          <button class="btn" type="button">复制直链</button>
+        `;
+        const btn = row.querySelector('button');
+        btn.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(directUrl); } catch { prompt('请复制以下直链：', directUrl); }
+          btn.textContent = '已复制';
+          btn.classList.add('copied');
+          setTimeout(() => { btn.textContent = '复制直链'; btn.classList.remove('copied'); }, 1800);
+        });
+        listEl.appendChild(row);
+      });
+    }
+
+    fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/books`)
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(render)
+      .catch(() => {
+        statusEl.textContent = '自动读取受限，以下为默认样书直链：';
+        render([{ type: 'file', name: 'sample-slim-small.vrbk', size: 367824 }]);
+      });
+  </script>
+</body>
+</html>
